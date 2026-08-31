@@ -81,4 +81,3 @@ class PoswiseFeedForwardNet(nn.Module):
         residual = hidden_state
         output = self.ffn_2(self.act_fn(self.ffn_1(hidden_state)))
         return self.layer_norm(output + residual) # [batch_size, seq_len, d_model]
-    

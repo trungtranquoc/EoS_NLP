@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from src.transformer_binary_single_layer import TokenPredictionModel
+from nlp_binary_transformer import TokenPredictionModel
 
 def get_condense_condition1_modified(model: TokenPredictionModel):
     '''
@@ -24,6 +24,7 @@ def get_condense_condition1_modified(model: TokenPredictionModel):
 
     W_b = np.matmul(W_1_weight, W_2_weight)
     tmp = np.matmul(W_b, W_proj)[:, 0]
+    
     # print(f'shape of W_a: {W_a.shape}, shape of tmp: {tmp.shape}, Wb: {W_b.shape}, W_proj: {W_proj.shape}')
     condense_cond_num1 = np.sum((W_a * tmp) > 0).item()
 

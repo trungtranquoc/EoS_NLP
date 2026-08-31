@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import numpy as np
-from src.modules import Attention, PoswiseFeedForwardNet, PositionalEncoding
+from attention_layer import Attention, PoswiseFeedForwardNet, PositionalEncoding
 
 # Masking attention
 def get_attn_pad_mask(seq_q: torch.Tensor, seq_k: torch.Tensor):

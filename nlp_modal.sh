@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# Config for permanent storage
+
 # Configuration parameters
 DATASET="markov_chain"              # Dataset type: "markov_chain" or "anchor"
 NUM_SAMPLES="50000"
