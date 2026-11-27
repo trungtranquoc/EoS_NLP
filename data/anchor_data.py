@@ -1,46 +1,42 @@
 import random
 import torch
+import numpy as np
 from torch.utils.data import TensorDataset
 
-def generate_anchor_dataset(num_samples: int, seq_length: int=10, num_anchors: int=5, vocabulary_size: int=100, seed=None) -> TensorDataset:
-    assert num_anchors <= vocabulary_size, "Number of anchors must be less than or equal to the vocabulary size."
+ANCHORS = [1, 2, 3, 4]
+KEYS = list(range(5, 101))                  # 96 keys: 5 to 100
+FILLERS = [i for i in range(201) if i not in ANCHORS]  # V \ A (non-anchor vocabulary)
 
-    if seed is not None:
-        # Set random seed to ensure sequences are reproducible
-        random.seed(seed)
+def _sample_anchor_data_one(seq_len: int, synonym: int, anchors: list = ANCHORS, keys: list = KEYS, fillers: list = FILLERS):
+    num_fillers = seq_len - 2  # 8 filler tokens
+    
+    # 1. Sample 1 scalar anchor and 1 scalar key
+    anchor = int(np.random.choice(anchors))
+    key = int(np.random.choice(keys))
+    
+    # 2. Sample 8 non-anchor filler tokens
+    context = list(np.random.choice(fillers, size=num_fillers, replace=True))
+    
+    # 3. Choose anchor position i in {0, ..., seq_len - 2}
+    anchor_pos = int(np.random.randint(0, seq_len - 1))
+    
+    # 4. Construct sequence: [fillers... anchor, key ...fillers]
+    sequence = context[:anchor_pos] + [anchor, key] + context[anchor_pos:]
+    
+    # 5. Compute scalar target label: key + (anchor % synonym)
+    label = key + (anchor % synonym if synonym > 0 else 0)
+    
+    return np.array(sequence, dtype=np.int64), int(label)
 
-    anchors = list(range(1, num_anchors+1)) # Tokens 1 through num_anchors
-    noise_vocab = list(range(num_anchors+1, vocabulary_size+1)) # Tokens num_anchors+1 through vocabulary_size
-
+def sample_anchor_data(num_samples: int, seq_len: int = 10, synonym: int = 2, seed: int = 42):
+    np.random.seed(seed)
     sequences = []
     labels = []
-
+    
     for _ in range(num_samples):
-        seq = [0] * seq_length
-
-        # 1. Choose anchor token and its valid position (0 to seq_length - 2)
-        anchor = random.choice(anchors)
-        anchor_idx = random.randint(0, seq_length - 2)
-
-        # 2. Choose key token
-        key_token = random.choice(noise_vocab)
-
-        # 3. Place anchor and key in the sequence
-        seq[anchor_idx] = anchor
-        seq[anchor_idx + 1] = key_token
-
-        # 4. Fill the remaining slots with random noise tokens
-        for i in range(seq_length):
-            if i != anchor_idx and i != (anchor_idx + 1):
-                seq[i] = random.choice(noise_vocab)
-
-        # 5. Calculate target label: Key + (Anchor % 2)
-        target = key_token + (anchor % 2)
-
+        seq, label = _sample_anchor_data_one(seq_len=seq_len, synonym=synonym)
         sequences.append(seq)
-        labels.append(target)
-
-    sequences = torch.tensor(sequences, dtype=torch.int64)
-    labels = torch.tensor(labels, dtype=torch.int64)
-
-    return TensorDataset(sequences, labels)
+        labels.append(label)
+        
+    # Return (400000, 10) sequences and (400000,) 1D scalar labels
+    return np.array(sequences, dtype=np.int64), np.array(labels, dtype=np.int64)

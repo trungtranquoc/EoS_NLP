@@ -1,22 +1,44 @@
 import math
-
-def get_lr_multiplier(epoch, warmup_epochs=10, warmup_mult=15.0, total_epochs=30):
-    """
-    Computes the scaling multiplier for PyTorch's LambdaLR scheduler.
-    Optimizer base_lr should be initialized to peak_lr (1.5e-4).
-    """
-    min_ratio = 1.0 / warmup_mult  # 1/15, scales peak_lr down to 1e-5 at start
+from torch import nn
+import torch
+from torch.optim.optimizer import Optimizer
     
-    if epoch < warmup_epochs:
-        # 1. Linear Warmup Phase (Epochs 0 to 9)
-        return min_ratio + (epoch / warmup_epochs) * (1.0 - min_ratio)
-    else:
-        # 2. Cosine Annealing Phase (Epochs 10 to 30)
-        t_cur = epoch - warmup_epochs
-        t_max = total_epochs - warmup_epochs  # 20 epochs of decay
-        
-        if t_max <= 0:
-            return min_ratio
-            
-        cos_out = 0.5 * (1.0 + math.cos(math.pi * min(t_cur / t_max, 1.0)))
-        return min_ratio + (1.0 - min_ratio) * cos_out
+def get_optimizer(model: nn.Module, lr: float, betas: tuple, weight_decay: float) -> torch.optim.Optimizer:
+    """
+    Get the optimizer for the model.
+
+    Args:
+        model (nn.Module): The model to optimize.
+    Returns:
+        torch.optim.Optimizer: The optimizer for the model.
+    """
+    optimizer = torch.optim.AdamW(model.parameters(), lr = lr, betas=betas, weight_decay=weight_decay)
+    return optimizer
+
+def get_scheduler(optimizer: Optimizer, steps_per_epoch: int, warmup_epochs: int, warmup_mult: float, t_max_epochs: int) -> torch.optim.lr_scheduler._LRScheduler:
+    """
+    Get the learning rate scheduler for the optimizer.
+
+    Args:
+        optimizer (Optimizer): The optimizer to schedule.
+        steps_per_epoch (int): The number of steps per epoch.
+        warmup_epochs (int): The number of warmup epochs.
+        warmup_mult (float): The multiplier for the warmup learning rate.
+        t_max_epochs (int): The maximum number of epochs for the cosine annealing scheduler.
+    Returns:
+        torch.optim.lr_scheduler._LRScheduler: The learning rate scheduler for the optimizer.
+    """
+    warmup_steps = warmup_epochs * steps_per_epoch
+    t_max_steps = t_max_epochs * steps_per_epoch
+
+    def lr_lambda(current_step: int) -> float:
+        if current_step < warmup_steps:
+            return (1.0 + (warmup_mult - 1) * (current_step / warmup_steps))
+        else:
+            progress = min(1.0, (current_step - warmup_steps) / t_max_steps)
+            cosine_decay = 0.5 * (1.0 + math.cos(math.pi * progress))
+
+            return 1.0 + (warmup_mult - 1) * cosine_decay
+
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=lr_lambda)
+    return scheduler

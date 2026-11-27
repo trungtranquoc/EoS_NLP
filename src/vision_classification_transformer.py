@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import numpy as np
-from attention_layer import Attention, PoswiseFeedForwardNet, PositionalEncoding
+from attention_layer import Attention, PoswiseFeedForwardNet
 
 
 # Embedding classes
@@ -37,8 +37,6 @@ class ImageClassificationTransformer(nn.Module):
         # Learnable [CLS] token prepended to the patch sequence
         self.cls_token = nn.Parameter(torch.zeros(1, 1, d_model))
         
-        # Positional Encoding for (1 + num_patches) sequence length
-        self.positional_encoding = PositionalEncoding(d_model, max_len=num_patches + 1)
         self.attention_layer = Attention(d_model, d_k, d_v)
         
         self.feed_forward_layer = PoswiseFeedForwardNet(d_v, d_ff)
@@ -57,16 +55,13 @@ class ImageClassificationTransformer(nn.Module):
         cls_tokens = self.cls_token.expand(B, -1, -1)
         x = torch.cat((cls_tokens, x), dim=1)
         
-        # 3. Add positional encoding
-        x = self.positional_encoding(x)
-        
-        # 4. Transformer blocks
+        # 3. Transformer blocks
         x = self.attention_layer(x, x, x)
         x = self.feed_forward_layer(x)
         
-        # 5. Extract output representation of [CLS] token: [B, d_v]
+        # 4. Extract output representation of [CLS] token: [B, d_v]
         cls_output = x[:, 0]
         
-        # 6. Multi-class classification logits: [B, 10]
+        # 5. Multi-class classification logits: [B, 10]
         logits = self.projection_layer(cls_output)
         return logits

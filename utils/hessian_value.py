@@ -17,7 +17,7 @@ def iterate_dataset(train_loader: DataLoader, batch_size: int):
         yield batch_X.cuda(), batch_y.cuda()
 
 def compute_hvp(network: nn.Module, loss_fn: nn.Module,
-                train_loader: DataLoader, vector: Tensor, physical_batch_size: int = DEFAULT_PHYS_BS, 
+                X: Tensor, y: Tensor, vector: Tensor, physical_batch_size: int = DEFAULT_PHYS_BS, 
                 P: Optional[Tensor] = None, trainable_params: Optional[list]=None):
     """Compute a Hessian-vector product.
     
@@ -27,20 +27,18 @@ def compute_hvp(network: nn.Module, loss_fn: nn.Module,
         trainable_params = [p for p in network.parameters() if p.requires_grad]
 
     p = len(parameters_to_vector(trainable_params))
-    n = len(train_loader.dataset)
-    hvp = torch.zeros(p, dtype=torch.float, device='cuda')
     vector = vector.cuda()
     if P is not None:
         vector = vector / P.cuda().sqrt()
 
-    for (X, y) in iterate_dataset(train_loader, physical_batch_size):
-        loss = loss_fn(network(X), y.contiguous().view(-1)) / n
-        grads = torch.autograd.grad(loss, inputs=trainable_params, create_graph=True)
+    loss = loss_fn(network(X), y.contiguous().view(-1))
+    grads = torch.autograd.grad(loss, inputs=trainable_params, create_graph=True)
 
-        # grads = torch.autograd.grad(loss, inputs=network.parameters(), create_graph=True)
-        dot = parameters_to_vector(grads).mul(vector).sum()
-        grads = [g.contiguous() for g in torch.autograd.grad(dot, trainable_params, retain_graph=True)]
-        hvp += parameters_to_vector(grads)
+    # grads = torch.autograd.grad(loss, inputs=network.parameters(), create_graph=True)
+    dot = parameters_to_vector(grads).mul(vector).sum()
+    grads = [g.contiguous() for g in torch.autograd.grad(dot, trainable_params, retain_graph=True)]
+    hvp = parameters_to_vector(grads)
+    
     if P is not None:
         hvp = hvp / P.cuda().sqrt()
     return hvp
@@ -59,13 +57,13 @@ def lanczos(matrix_vector, dim: int, neigs: int):
     return torch.from_numpy(np.ascontiguousarray(evals[::-1]).copy()).float(), \
            torch.from_numpy(np.ascontiguousarray(np.flip(evecs, -1)).copy()).float()
 
-def get_hessian_eigenvalues(network: nn.Module, loss_fn: nn.Module, train_loader: DataLoader,
+def get_hessian_eigenvalues(network: nn.Module, loss_fn: nn.Module, X: Tensor, y: Tensor,
                             neigs=6, physical_batch_size=1000, P=None, trainable_params: Optional[list]=None):
     """ Compute the leading Hessian eigenvalues.
     
     If preconditioner P is not set to None, return top eigenvalue of P^{-1/2} H P^{-1/2} rather than H.
     """
-    hvp_delta = lambda delta: compute_hvp(network, loss_fn, train_loader,
+    hvp_delta = lambda delta: compute_hvp(network, loss_fn, X, y,
                                           delta, physical_batch_size=physical_batch_size, P=P, trainable_params=trainable_params).detach().cpu()
     if trainable_params is None:
         trainable_params = [p for p in network.parameters() if p.requires_grad]
