@@ -276,3 +276,45 @@ def plotting_observation_values(
         plt.show()
 
     return fig, axes
+
+def plotting_observation_subset(
+    histories: dict,
+    keys: list,
+    title: str = "Selected observations",
+    ax=None,
+    show: bool = True,
+    save_path: str = None,
+):
+    """
+    Plot selected observation histories as separate lines in one figure.
+
+    Args:
+        histories: Mapping of observation names to epoch values.
+        keys: Observation names to include, in legend order.
+        title: Figure title.
+        ax: Optional Matplotlib axis. If omitted, a new figure is created.
+        show: Whether to display the figure.
+        save_path: Optional path for saving the figure.
+
+    Returns:
+        The Matplotlib Axes containing the selected lines.
+    """
+    if not isinstance(histories, dict) or not histories:
+        raise ValueError("histories must be a non-empty mapping")
+    if not isinstance(keys, (list, tuple)) or not keys:
+        raise ValueError("keys must be a non-empty list or tuple")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("title must be a non-empty string")
+
+    missing_keys = [key for key in keys if key not in histories]
+    if missing_keys:
+        raise KeyError(f"Unknown observation keys: {missing_keys}")
+
+    subset = {key: histories[key] for key in keys}
+    
+    plotted_ax = plotting_observation_value(subset, title, ax=ax, show=show)
+
+    if save_path:
+        plotted_ax.figure.savefig(save_path, dpi=150, bbox_inches="tight")
+
+    return plotted_ax

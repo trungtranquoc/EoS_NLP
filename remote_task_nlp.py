@@ -4,6 +4,8 @@ import modal
 import os
 import copy
 
+from utils.hessian_value import get_adam_preconditioner
+
 
 MODAL_GPU = os.environ.get("MODAL_GPU", "T4")  # Default to T4 if not set
 DATASET = os.environ.get("DATASET", "markov_chain")  # Default to markov_chain if not set
@@ -37,7 +39,7 @@ for dir in uploaded_dirs:
         remote_path=f"/root/{dir}"
     )
 
-app = modal.App(f"transformer-condensation-{DATASET}-{NUM_SAMPLES}-LR {INIT_LR}")
+app = modal.App(f"transformer-condensation-Conditioned EoS-{DATASET}-{NUM_SAMPLES}-LR {INIT_LR}")
 
 @app.function(
     image=pytorch_image,
@@ -108,6 +110,7 @@ def run_pytorch_pipeline(dataset, num_samples, batch_size, seq_length, vocab_siz
 
     transformer = OneLayerTransformer(vocab_size=vocab_size, embedding_dim=d_model, d_k=d_k, d_v=d_v, d_fc=d_ff).to(device)
     optimizer = get_optimizer(transformer, lr=init_lr, weight_decay=0.0, betas=(0.9, 0.999))
+    # optimizer = torch.optim.SGD(transformer.parameters(), lr=init_lr)
     scheduler = get_scheduler(optimizer, len(train_loader), warmup_epochs=warmup_epochs, warmup_mult=warmup_mult, t_max_epochs=t_max_epochs)
     criterion = CrossEntropyLoss()
     
@@ -135,7 +138,7 @@ def run_pytorch_pipeline(dataset, num_samples, batch_size, seq_length, vocab_siz
     results_dict["full_sharpness"] = []
     results_dict["attention_sharpness"] = []
     results_dict["ffn_sharpness"] = []
-    results_dict["2/lr"] = []
+    results_dict["38/lr"] = []
     global_step = 0
     
     for epoch in pbar:
@@ -165,8 +168,8 @@ def run_pytorch_pipeline(dataset, num_samples, batch_size, seq_length, vocab_siz
                 print(f"{'-' * 75}")
                 
                 observation_dict = wandb_observation(transformer, old_state, module_names)
-                observation_dict['2/lr'] = 2 / optimizer.param_groups[0]["lr"]     # Record the learning rate
-                sharpness_dict = wandb_observation_sharpness(transformer, criterion, inputs.to(device), targets.to(device), batch_size)
+                observation_dict['38/lr'] = 38 / optimizer.param_groups[0]["lr"]     # Record the learning rate
+                sharpness_dict = wandb_observation_sharpness(transformer, criterion, optimizer, inputs.to(device), targets.to(device), batch_size)
                 observation_dict.update(sharpness_dict)
                 results_dict['loss'].append(loss)
 
@@ -189,12 +192,11 @@ def run_pytorch_pipeline(dataset, num_samples, batch_size, seq_length, vocab_siz
                     f"{observation_dict['fc1.weight_update_norm']:>10.4f} {observation_dict['fc2.weight_update_norm']:>10.4f}"
                 )
                 print(f"{'Sharpness':<20} {observation_dict['full_sharpness']:>10.4f} {observation_dict['attention_sharpness']:>15.4f} {observation_dict['ffn_sharpness']:>20.4f}")
-                print(f"{'2/lr':<20} {observation_dict['2/lr']:>10.4f}")
+                print(f"{'38/lr':<20} {observation_dict['38/lr']:>10.4f}")
                 
                 wandb.log(observation_dict)
                 wandb.log({"epoch_loss": running_loss, "lr": optimizer.param_groups[0]["lr"]})
 
-        scheduler.step()
         pbar.set_postfix({"loss": running_loss / num_samples})
         
     wandb.finish()

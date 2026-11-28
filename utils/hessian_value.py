@@ -71,3 +71,36 @@ def get_hessian_eigenvalues(network: nn.Module, loss_fn: nn.Module, X: Tensor, y
     nparams = len(parameters_to_vector((trainable_params)))
     evals, evecs = lanczos(hvp_delta, nparams, neigs=neigs)
     return evals
+
+def get_adam_preconditioner(model, params_lst, optimizer):
+    values = []
+
+    beta2 = optimizer.param_groups[0]["betas"][1]
+    eps = optimizer.param_groups[0]["eps"]
+
+    for param in params_lst:
+        if not param.requires_grad:
+            continue
+
+        state = optimizer.state.get(param, {})
+
+        if "exp_avg_sq" not in state:
+            raise RuntimeError(
+                "Adam second-moment state is not initialized."
+            )
+
+        step = state["step"]
+        if torch.is_tensor(step):
+            step = int(step.item())
+
+        v = state["exp_avg_sq"]
+
+        # Bias correction
+        v_hat = v / (1.0 - beta2 ** step)
+
+        # Adam diagonal preconditioner
+        p = v_hat.sqrt() + eps
+
+        values.append(p.detach().reshape(-1))
+
+    return torch.cat(values)

@@ -13,7 +13,7 @@ D_MODEL="640"
 D_K="640"
 D_V="640"
 D_FF="1280"
-INIT_LR="1e-2"
+INIT_LR="1e-4"
 
 GPU="T4"
 # Load from `.env` file if it exists
@@ -22,7 +22,7 @@ if [ -f ".env" ]; then
 fi
 
 # Execute Modal command
-WANDB_KEY="$WANDB_KEY" DATASET="$DATASET" MODAL_GPU="$GPU" NUM_SAMPLES="$NUM_SAMPLES" python -m modal run --detach remote_task_nlp.py \
+WANDB_KEY="$WANDB_KEY" DATASET="$DATASET" MODAL_GPU="$GPU" NUM_SAMPLES="$NUM_SAMPLES" INIT_LR="$INIT_LR" python -m modal run --detach remote_task_nlp.py \
     --num-samples="$NUM_SAMPLES" \
     --batch-size="$BATCH_SIZE" \
     --seq-length="$SEQ_LENGTH" \
