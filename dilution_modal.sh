@@ -39,4 +39,5 @@ WANDB_KEY="$WANDB_KEY" DATASET="$DATASET" MODAL_GPU="$GPU" NUM_SAMPLES="$NUM_SAM
     --t-max-epochs="$T_MAX" \
     --weight-decay="$WEIGHT_DECAY" \
     --warmup-mult="$WARMUP_MULT" \
-    --warmup-epochs="$WARMUP_EPOCHS"
+    --warmup-epochs="$WARMUP_EPOCHS" \
+    --epochs="$EPOCHS" \

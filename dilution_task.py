@@ -173,7 +173,7 @@ def run_pytorch_pipeline(num_samples, batch_size, seq_length, vocab_size, d_mode
             global_step += 1
 
             # Only compute every 25 epochs step
-            if global_step % 25 == 0:
+            if global_step % 10 == 0:
                 results_dict['loss'].append(loss)
                 
                 print(f"\n{'=' * 75}")
@@ -194,9 +194,8 @@ def run_pytorch_pipeline(num_samples, batch_size, seq_length, vocab_size, d_mode
                 
                 embedding_norms = compute_embedding_norms(transformer.embedding.weight).detach().cpu()
                 orthogonal_norms = compute_orthogonal_norms(transformer.embedding.weight).detach().cpu()
-                attention_entropies, _ = compute_attention_entropy(
-                    transformer.embedding.weight,
-                    transformer.attention.W_q.weight,
+                attention_entropies, attention_result = compute_attention_entropy(
+                    transformer.embedding.weight, transformer.attention.W_q.weight,
                     transformer.attention.W_k.weight,
                 )
                 for label in range(vocab_size):
@@ -242,48 +241,7 @@ def run_pytorch_pipeline(num_samples, batch_size, seq_length, vocab_size, d_mode
                 
                 wandb.log(observation_dict)
                 wandb.log({"epoch_loss": running_loss / computed_labels, "lr": optimizer.param_groups[0]["lr"]})
-            
-            if global_step == 100:
-                transformer.eval()
-                label_losses = {}
-                attention_entropies = attention_entropies.detach().cpu()
 
-                for label, label_loader in train_loaders_by_label.items():
-                    total_loss = 0.0
-                    total_examples = 0
-
-                    for label_inputs, label_targets in label_loader:
-                        label_inputs = label_inputs.to(device)
-                        label_targets = label_targets.to(device)
-                        batch_losses = compute_subset_losses(
-                            transformer, label_inputs, label_targets, vocab_size
-                        )
-                        loss_key = f"loss_label_{label}"
-                        if loss_key not in batch_losses:
-                            raise RuntimeError(
-                                f"No loss was computed for label {label}."
-                            )
-
-                        batch_size = label_targets.size(0)
-                        total_loss += batch_losses[loss_key] * batch_size
-                        total_examples += batch_size
-
-                    if total_examples == 0:
-                        print(
-                            f"Label {label}: no training examples; "
-                            "subset metrics are undefined."
-                        )
-                        continue
-
-                    label_losses[f"loss_label_{label}"] = total_loss / total_examples
-                    label_losses[f"embedding_norm_label_{label}"] = (embedding_norms[label].item())
-                    label_losses[f"attention_entropy_label_{label}"] = (attention_entropies[label].item())
-
-                for metric, value in label_losses.items():
-                    results_dict[metric].append(value)
-
-                if label_losses:
-                    wandb.log({"global_step": global_step, **label_losses})
                 transformer.train()
 
         pbar.set_postfix({"loss": running_loss / num_samples})
